@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Biometric Crime Control Portal | University Security System</title>
+    <!-- Bootstrap 5 + Icons + Charts + PDF Export -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <!-- face-api.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
+    <style>
+        :root {
+            --bg-light: #f4f7fc;
+            --card-light: #ffffff;
+            --text-light: #1e2a3e;
+            --sidebar-light: #0f2b3d;
+            --accent: #2c7da0;
+            --danger: #e63946;
+            --warning: #f4a261;
+        }
+        body.dark {
+            --bg-light: #121212;
+            --card-light: #1e2a2e;
+            --text-light: #e0e0e0;
+            --sidebar-light: #0a1a1f;
+            --accent: #3b9fc2;
+        }
+        body {
+            background-color: var(--bg-light);
+            color: var(--text-light);
+            font-family: 'Segoe UI', 'Poppins', system-ui;
+            transition: background 0.3s, color 0.2s;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        /* Login overlay */
+        #login-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 43, 61, 0.96);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-card {
+            background: var(--card-light);
+            border-radius: 32px;
+            padding: 2rem;
+            width: 420px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        .main-app {
+            display: none;
+        }
+        .sidebar {
+            background-color: var(--sidebar-light);
+            min-height: 100vh;
+            padding: 1.5rem 0;
+            transition: all 0.2s;
+        }
+        .sidebar .nav-link {
+            color: #cddde9;
+            padding: 0.8rem 1.8rem;
+            margin: 0.2rem 0;
+            border-radius: 0 30px 30px 0;
+            font-weight: 500;
+        }
+        .sidebar .nav-link.active, .sidebar .nav-link:hover {
+            background: var(--accent);
+            color: white;
+        }
+        .content-pane {
+            padding: 2rem;
+        }
+        .stat-card {
+            background: var(--card-light);
+            border-radius: 24px;
+            padding: 1.2rem;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+        .camera-box {
+            background: #00000020;
+            border-radius: 24px;
+            padding: 1rem;
+            text-align: center;
+        }
+        video, #captureCanvas, #verifyCanvas {
+            border-radius: 20px;
+            background: #000;
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            display: block;
+        }
+        .btn-biometric {
+            background: var(--accent);
+            color: white;
+            border-radius: 40px;
+            padding: 10px 28px;
+        }
+        .table-responsive-sm th {
+            background: var(--sidebar-light);
+            color: white;
+        }
+        .badge-flag {
+            background: var(--danger);
+        }
+        .dark-toggle {
+            cursor: pointer;
+        }
+        footer {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+        @media (max-width: 768px) {
+            .sidebar { min-height: auto; }
+        }
+    </style>
+</head>
+<body>
+<div id="login-container">
+    <div class="login-card">
+        <i class="fas fa-shield-alt fa-3x" style="color: var(--accent);"></i>
+        <h3 class="mt-3">University Security System</h3>
+        <p>Biometric Crime Control Portal</p>
+        <form id="loginForm">
+            <div class="mb-3">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control" id="loginEmail" placeholder="officer@university.edu" value="admin@system.com">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-control" id="loginPassword" placeholder="••••••">
+            </div>
+            <div class="mb-3">
+                <select class="form-select" id="roleSelect">
+                    <option value="admin">Administrator</option>
+                    <option value="user">Security Officer (User)</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-dark w-100">Sign In Securely <i class="fas fa-fingerprint"></i></button>
+            <small class="text-muted d-block mt-2">Demo: admin@system.com / any pass | officer@uni.edu</small>
+        </form>
+    </div>
+</div>
+
+<div class="main-app" id="mainApp">
+    <div class="container-fluid g-0">
+        <div class="row g-0">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar">
+                <div class="text-center py-3">
+                    <i class="fas fa-camera-retro fa-2x" style="color: var(--accent);"></i>
+                    <h5 class="text-white mt-2">Crime Control</h5>
+                </div>
+                <ul class="nav flex-column" id="navTabs">
+                    <li class="nav-item"><a class="nav-link active" data-tab="dashboard" href="#"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" data-tab="addCriminal" href="#"><i class="fas fa-user-plus me-2"></i>Add Criminal</a></li>
+                    <li class="nav-item"><a class="nav-link" data-tab="verify" href="#"><i class="fas fa-id-card me-2"></i>Verify Identity</a></li>
+                    <li class="nav-item"><a class="nav-link" data-tab="records" href="#"><i class="fas fa-database me-2"></i>Records</a></li>
+                    <li class="nav-item"><a class="nav-link" data-tab="logs" href="#"><i class="fas fa-history me-2"></i>Activity Logs</a></li>
+                </ul>
+                <div class="position-absolute bottom-0 mb-4 ms-3">
+                    <div class="d-flex align-items-center text-white">
+                        <i class="fas fa-moon dark-toggle me-2" id="darkModeToggle" style="cursor:pointer;"></i>
+                        <span id="userRoleSpan" class="badge bg-info">Admin</span>
+                        <button class="btn btn-sm btn-outline-light ms-3" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Main content -->
+            <div class="col-md-9 col-lg-10 content-pane" id="contentPane">
+                <!-- Dashboard Tab -->
+                <div id="dashboardSection" class="tab-section">
+                    <h2><i class="fas fa-chart-line me-2"></i>Dashboard Overview</h2>
+                    <div class="row mt-4" id="statsRow"></div>
+                    <div class="row mt-4">
+                        <div class="col-md-6"><canvas id="weeklyChart" height="200"></canvas></div>
+                        <div class="col-md-6"><div class="stat-card"><h5>Recent Activity <i class="fas fa-clock"></i></h5><ul id="recentActivityList" class="list-unstyled"></ul><button class="btn btn-sm btn-link" id="viewAllLogsBtn">View All</button></div></div>
+                    </div>
+                    <div class="row mt-3"><div class="col"><div class="stat-card"><h5>Flagged Individuals <i class="fas fa-flag text-danger"></i></h5><div id="flaggedList"></div></div></div></div>
+                </div>
+                <!-- Add Criminal -->
+                <div id="addCriminalSection" class="tab-section" style="display:none;">
+                    <h2><i class="fas fa-fingerprint me-2"></i>Add New Criminal Record</h2>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="camera-box">
+                                <video id="regVideo" width="100%" autoplay muted playsinline></video>
+                                <canvas id="regCanvas" style="display:none;"></canvas>
+                                <button id="captureFaceBtn" class="btn btn-primary mt-3"><i class="fas fa-camera"></i> Capture & Detect</button>
+                                <div id="regStatus" class="small mt-2 text-muted"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <form id="criminalForm">
+                                <input type="hidden" id="faceDescriptorStore">
+                                <div class="mb-3"><label>Full Name</label><input type="text" id="criminalName" class="form-control" required></div>
+                                <div class="mb-3"><label>Age</label><input type="number" id="criminalAge" class="form-control" required></div>
+                                <div class="mb-3"><label>Crime Details</label><textarea id="criminalDetails" class="form-control" rows="2"></textarea></div>
+                                <div class="mb-3 form-check"><input type="checkbox" id="flaggedCheckbox" class="form-check-input"> <label class="form-check-label">Mark as Flagged (High Risk)</label></div>
+                                <button type="submit" class="btn btn-success w-100"><i class="fas fa-save"></i> Register Criminal</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <!-- Verify Identity -->
+                <div id="verifySection" class="tab-section" style="display:none;">
+                    <h2><i class="fas fa-search me-2"></i>Face Verification (Biometric Match)</h2>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="camera-box">
+                                <video id="verifyVideo" width="100%" autoplay muted playsinline></video>
+                                <canvas id="verifyCanvasCapture" style="display:none;"></canvas>
+                                <button id="verifyFaceBtn" class="btn btn-warning mt-3"><i class="fas fa-id-card"></i> Capture & Verify</button>
+                                <div id="verifyStatus" class="mt-2 alert alert-secondary"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6"><div class="stat-card"><h5>Verification Result</h5><div id="matchResult"></div></div></div>
+                    </div>
+                </div>
+                <!-- Records -->
+                <div id="recordsSection" class="tab-section" style="display:none;">
+                    <h2><i class="fas fa-list-ul me-2"></i>Criminal Records Database</h2>
+                    <input type="text" id="searchRecord" class="form-control mb-3" placeholder="Search by name or crime...">
+                    <div class="table-responsive"><table class="table table-bordered bg-white" id="recordsTable"><thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Crime</th><th>Flagged</th><th>Actions</th></tr></thead><tbody id="recordsTbody"></tbody></table></div>
+                </div>
+                <!-- Activity Logs -->
+                <div id="logsSection" class="tab-section" style="display:none;">
+                    <h2>Verification Logs <button class="btn btn-sm btn-secondary" id="exportCSVBtn"><i class="fas fa-file-csv"></i> Export CSV</button> <button id="exportPDFBtn" class="btn btn-sm btn-danger"><i class="fas fa-file-pdf"></i> Export PDF</button></h2>
+                    <div class="table-responsive mt-3"><table class="table table-sm table-striped" id="logsTable"><thead><tr><th>Timestamp</th><th>Subject</th><th>Match Result</th><th>Flag Alert</th></tr></thead><tbody id="logsTbody"></tbody></table></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    // ---------- GLOBALS ----------
+    let currentUserRole = "admin";   // admin / user
+    let criminals = [];              // stored in localStorage
+    let verificationLogs = [];
+    let videoStreamReg = null, videoStreamVer = null;
+    let faceModelsLoaded = false;
+    let weeklyChart = null;
+
+    // Helper: load models
+    async function loadFaceModels() {
+        const STATUS = document.getElementById("regStatus");
+        if(STATUS) STATUS.innerText = "Loading AI models... (face-api)";
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
+        await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL);
+        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+        await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+        faceModelsLoaded = true;
+        if(STATUS) STATUS.innerText = "✅ Models ready. Camera active.";
+    }
+
+    // LocalStorage init
+    function loadStorageData() {
+        let stored = localStorage.getItem("criminals_db");
+        if(stored) criminals = JSON.parse(stored);
+        else {
+            criminals = [];
+            // demo dummy flagged if empty
+            criminals.push({ id: "DEMO001", name: "DEMO_CRIMINAL", age: 34, crimeDetails: "Theft & fraud", flagged: true, faceDescriptor: null, dateAdded: new Date().toISOString() });
+            localStorage.setItem("criminals_db", JSON.stringify(criminals));
+        }
+        let logs = localStorage.getItem("verification_logs");
+        if(logs) verificationLogs = JSON.parse(logs);
+        else verificationLogs = [];
+    }
+    function saveCriminals() { localStorage.setItem("criminals_db", JSON.stringify(criminals)); }
+    function saveLogs() { localStorage.setItem("verification_logs", JSON.stringify(verificationLogs)); }
+
+    // Add log
+    function addLog(subject, matchStatus, flaggedAlert) {
+        verificationLogs.unshift({ timestamp: new Date().toLocaleString(), subject, matchResult: matchStatus, flaggedAlert: flaggedAlert ? "⚠️ FLAGGED" : "Normal" });
+        if(verificationLogs.length > 200) verificationLogs.pop();
+        saveLogs();
+        if(document.getElementById("logsSection").style.display !== "none") renderLogsTable();
+        renderDashboardStats();
+    }
+
+    // Helper - compute distance
+    function euclideanDistance(desc1, desc2) { if(!desc1 || !desc2) return 999; return Math.sqrt(desc1.reduce((sum, val, i) => sum + Math.pow(val - desc2[i], 2), 0)); }
+    function findBestMatch(descriptor) {
+        let best = null, bestDist = 0.68; // threshold
+        for(let c of criminals) {
+            if(c.faceDescriptor && c.faceDescriptor.length) {
+                let dist = euclideanDistance(descriptor, c.faceDescriptor);
+                if(dist < bestDist) { bestDist = dist; best = c; }
+            }
+        }
+        return { match: best, distance: bestDist };
+    }
+
+    // Verify from live video
+    async function performVerification() {
+        if(!faceModelsLoaded) { alert("Face models still loading, try again."); return; }
+        const video = document.getElementById("verifyVideo");
+        if(!video.videoWidth) { document.getElementById("verifyStatus").innerHTML = "No camera feed. Ensure permissions."; return; }
+        const detection = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
+        if(!detection) { document.getElementById("verifyStatus").innerHTML = "No face detected. Please position clearly."; return; }
+        const descriptor = detection.descriptor;
+        const { match, distance } = findBestMatch(Array.from(descriptor));
+        const resultDiv = document.getElementById("matchResult");
+        if(match) {
+            let flaggedAlert = match.flagged;
+            let msg = `<div class='alert alert-success'><i class='fas fa-check-circle'></i> MATCH FOUND: ${match.name}<br>Crime: ${match.crimeDetails}<br>Confidence: ${(1-distance).toFixed(2)}</div>`;
+            if(flaggedAlert) msg += `<div class='alert alert-danger'><i class='fas fa-exclamation-triangle'></i> ⚠️ FLAGGED INDIVIDUAL! Immediate attention required.</div>`;
+            resultDiv.innerHTML = msg;
+            addLog(match.name, "Matched", flaggedAlert);
+            if(flaggedAlert) alert("⚠️ SECURITY ALERT: Flagged individual detected!");
+        } else {
+            resultDiv.innerHTML = `<div class='alert alert-warning'>No match found. Unknown identity. Verification failed.</div>`;
+            addLog("Unknown Person", "Not Matched", false);
+        }
+        document.getElementById("verifyStatus").innerHTML = "Verification completed.";
+    }
+
+    // Capture face during registration & store descriptor temporarily
+    let tempDescriptor = null;
+    async function captureRegistrationFace() {
+        if(!faceModelsLoaded) { alert("Models loading, please wait."); return; }
+        const video = document.getElementById("regVideo");
+        if(!video.videoWidth) { document.getElementById("regStatus").innerText = "Camera not ready!"; return; }
+        const detection = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
+        if(!detection) { document.getElementById("regStatus").innerText = "No face detected, try better lighting."; return; }
+        tempDescriptor = Array.from(detection.descriptor);
+        document.getElementById("regStatus").innerHTML = "✅ Face captured successfully! Fill details and register.";
+        document.getElementById("faceDescriptorStore").value = JSON.stringify(tempDescriptor);
+    }
+
+    // Add criminal
+    function addCriminalRecord(event) {
+        event.preventDefault();
+        let name = document.getElementById("criminalName").value.trim();
+        if(!name) return alert("Enter name");
+        if(!tempDescriptor && !document.getElementById("faceDescriptorStore").value) return alert("Please capture face first!");
+        let descriptor = tempDescriptor || JSON.parse(document.getElementById("faceDescriptorStore").value);
+        if(!descriptor) return alert("Capture face");
+        let newId = "CR" + Date.now();
+        let criminal = {
+            id: newId, name: name, age: parseInt(document.getElementById("criminalAge").value),
+            crimeDetails: document.getElementById("criminalDetails").value,
+            flagged: document.getElementById("flaggedCheckbox").checked,
+            faceDescriptor: descriptor, dateAdded: new Date().toISOString()
+        };
+        criminals.push(criminal);
+        saveCriminals();
+        alert("Criminal record added with biometric data.");
+        document.getElementById("criminalForm").reset();
+        tempDescriptor = null;
+        document.getElementById("faceDescriptorStore").value = "";
+        document.getElementById("regStatus").innerHTML = "Ready. Capture face again for new entry.";
+        renderRecordsTable();
+        renderDashboardStats();
+        if(document.getElementById("recordsSection").style.display !== "none") renderRecordsTable();
+    }
+
+    // Render all UI helpers
+    function renderRecordsTable() {
+        let search = document.getElementById("searchRecord")?.value.toLowerCase() || "";
+        let filtered = criminals.filter(c => c.name.toLowerCase().includes(search) || c.crimeDetails.toLowerCase().includes(search));
+        let tbody = document.getElementById("recordsTbody");
+        if(!tbody) return;
+        tbody.innerHTML = "";
+        filtered.forEach(c => {
+            let tr = `<tr><td>${c.id}</td><td>${c.name}</td><td>${c.age}</td><td>${c.crimeDetails}</td><td>${c.flagged ? "<span class='badge bg-danger'>Flagged</span>" : "No"}</td><td><button class='btn btn-sm btn-outline-danger' onclick='deleteRecord("${c.id}")' ${currentUserRole !== "admin" ? "disabled" : ""}><i class='fas fa-trash'></i></button></td></tr>`;
+            tbody.insertAdjacentHTML('beforeend', tr);
+        });
+    }
+    window.deleteRecord = (id) => {
+        if(currentUserRole !== "admin") return alert("Admin only");
+        if(confirm("Delete criminal record?")) { criminals = criminals.filter(c => c.id !== id); saveCriminals(); renderRecordsTable(); renderDashboardStats(); }
+    };
+    function renderLogsTable() { let tbody = document.getElementById("logsTbody"); if(tbody) tbody.innerHTML = verificationLogs.map(l => `<tr><td>${l.timestamp}</td><td>${l.subject}</td><td>${l.matchResult}</td><td>${l.flaggedAlert}</td></tr>`).join(""); }
+    function renderDashboardStats() {
+        let totalCriminals = criminals.length;
+        let totalVerifications = verificationLogs.length;
+        let todayVerifications = verificationLogs.filter(l => l.timestamp.includes(new Date().toLocaleDateString())).length;
+        document.getElementById("statsRow").innerHTML = `<div class="col-md-4"><div class="stat-card"><h3>${totalCriminals}</h3><p>Total Criminals +12% simulated</p></div></div>
+        <div class="col-md-4"><div class="stat-card"><h3>${totalVerifications}</h3><p>Total Verifications</p></div></div>
+        <div class="col-md-4"><div class="stat-card"><h3>${todayVerifications}</h3><p>Today's Verifications</p></div></div>`;
+        // recent activity: last 4 logs
+        let recentList = document.getElementById("recentActivityList");
+        if(recentList) recentList.innerHTML = verificationLogs.slice(0,5).map(l => `<li class="border-bottom py-2"><i class="fas fa-fingerprint me-2"></i>${l.timestamp} - ${l.subject} : ${l.matchResult} ${l.flaggedAlert !== "Normal" ? "🚨" : ""}</li>`).join("") || "<li>No recent activity</li>";
+        // flagged list
+        let flaggedPeople = criminals.filter(c => c.flagged);
+        let flaggedDiv = document.getElementById("flaggedList");
+        if(flaggedDiv) flaggedDiv.innerHTML = flaggedPeople.map(p => `<span class="badge bg-danger me-2 mb-2">${p.name}</span>`).join("") || "No flagged individuals";
+        updateChart();
+    }
+    function updateChart() {
+        const last7Days = [...Array(7)].map((_,i) => { let d = new Date(); d.setDate(d.getDate()-i); return d.toLocaleDateString(); }).reverse();
+        let counts = last7Days.map(day => verificationLogs.filter(log => log.timestamp.includes(day)).length);
+        if(weeklyChart) weeklyChart.destroy();
+        let ctx = document.getElementById('weeklyChart').getContext('2d');
+        weeklyChart = new Chart(ctx, { type: 'bar', data: { labels: last7Days, datasets: [{ label: 'Verifications', data: counts, backgroundColor: '#2c7da0' }] } });
+    }
+    // Camera management
+    async function startCamera(videoElemId, streamRef) { try { let stream = await navigator.mediaDevices.getUserMedia({ video: true }); let video = document.getElementById(videoElemId); if(video) { video.srcObject = stream; await video.play(); } return stream; } catch(e){ console.warn(e); return null; } }
+    function stopCamera(stream) { if(stream && stream.getTracks) stream.getTracks().forEach(t => t.stop()); }
+    let currentRegStream = null, currentVerStream = null;
+    async function activateCameraForTab(tabId) {
+        if(tabId === "addCriminal") { if(currentVerStream) stopCamera(currentVerStream); if(currentRegStream) stopCamera(currentRegStream); currentRegStream = await startCamera("regVideo", currentRegStream); }
+        else if(tabId === "verify") { if(currentRegStream) stopCamera(currentRegStream); if(currentVerStream) stopCamera(currentVerStream); currentVerStream = await startCamera("verifyVideo", currentVerStream); }
+        else { if(currentRegStream) stopCamera(currentRegStream); if(currentVerStream) stopCamera(currentVerStream); currentRegStream=null; currentVerStream=null; }
+    }
+    // UI Tabs
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-section').forEach(sec => sec.style.display = 'none');
+        document.getElementById(tabId + "Section").style.display = 'block';
+        activateCameraForTab(tabId);
+        if(tabId === "records") renderRecordsTable();
+        if(tabId === "logs") renderLogsTable();
+        if(tabId === "dashboard") { renderDashboardStats(); renderRecordsTable(); }
+    }
+    // Reports Export
+    document.getElementById("exportCSVBtn")?.addEventListener("click",()=>{ let csvRows=[["Timestamp","Subject","Match Result","Flag Alert"]]; verificationLogs.forEach(l=>csvRows.push([l.timestamp,l.subject,l.matchResult,l.flaggedAlert])); let csvContent=csvRows.map(r=>r.join(",")).join("\n"); let blob=new Blob([csvContent],{type:"text/csv"}); let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="crime_logs.csv";a.click(); });
+    document.getElementById("exportPDFBtn")?.addEventListener("click",async()=>{ const {jsPDF}=window.jspdf; const doc=new jsPDF(); doc.text("Biometric Crime Control - Activity Report",20,10); doc.autoTable({head:[["Timestamp","Subject","Match","Flag"]],body:verificationLogs.map(l=>[l.timestamp,l.subject,l.matchResult,l.flaggedAlert]),startY:20}); doc.save("verification_report.pdf"); });
+
+    // Dark mode
+    const darkToggle = document.getElementById("darkModeToggle");
+    darkToggle?.addEventListener("click",()=>{ document.body.classList.toggle("dark"); localStorage.setItem("darkMode",document.body.classList.contains("dark")); });
+    if(localStorage.getItem("darkMode")==="true") document.body.classList.add("dark");
+
+    // authentication logic
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        let email = document.getElementById("loginEmail").value;
+        let role = document.getElementById("roleSelect").value;
+        currentUserRole = role;
+        document.getElementById("userRoleSpan").innerText = role === "admin" ? "Administrator" : "Officer (Limited)";
+        document.getElementById("login-container").style.display = "none";
+        document.getElementById("mainApp").style.display = "block";
+        loadStorageData();
+        renderDashboardStats();
+        // disable admin features for user role
+        if(role !== "admin") {
+            let addCrNav = document.querySelector('[data-tab="addCriminal"]');
+            if(addCrNav) addCrNav.style.display = "none";
+            document.getElementById("addCriminalSection").querySelector("button[type='submit']").disabled = true;
+        } else { document.querySelector('[data-tab="addCriminal"]').style.display = "block"; }
+        switchTab("dashboard");
+        loadFaceModels().then(()=>{ activateCameraForTab("dashboard"); });
+    });
+    document.getElementById("logoutBtn").addEventListener("click",()=>{ if(currentRegStream) stopCamera(currentRegStream); if(currentVerStream) stopCamera(currentVerStream); document.getElementById("mainApp").style.display = "none"; document.getElementById("login-container").style.display = "flex"; });
+    // Event listeners for tabs
+    document.querySelectorAll("[data-tab]").forEach(el => { el.addEventListener("click", (e) => { e.preventDefault(); let tab = el.getAttribute("data-tab"); switchTab(tab); document.querySelectorAll(".nav-link").forEach(n => n.classList.remove("active")); el.classList.add("active"); }); });
+    document.getElementById("captureFaceBtn")?.addEventListener("click", captureRegistrationFace);
+    document.getElementById("verifyFaceBtn")?.addEventListener("click", performVerification);
+    document.getElementById("criminalForm")?.addEventListener("submit", addCriminalRecord);
+    document.getElementById("searchRecord")?.addEventListener("input", () => renderRecordsTable());
+    document.getElementById("viewAllLogsBtn")?.addEventListener("click",()=>{ document.querySelector('[data-tab="logs"]').click(); });
+    // init globals
+    loadStorageData();
+</script>
+</body>
+</html>
